@@ -1,0 +1,356 @@
+@startuml UltimateBossBattle
+' ============================================================================
+' ULTIMATE BOSS BATTLE - StateSmith C# Feature Showcase
+' ============================================================================
+' Features demonstrated:
+' ✓ Hierarchical states (4 levels deep)
+' ✓ Guards with simple conditions
+' ✓ Transition actions
+' ✓ Self-transitions
+' ✓ Global transitions
+' ✓ Entry/exit/do behaviors
+' ✓ Multiple transitions per state
+' ============================================================================
+
+scale 1200 width
+
+[*] --> Idle
+
+' ==========================================================================
+' IDLE - Waiting for player
+' ==========================================================================
+state Idle {
+  [*] --> WaitingForPlayer
+  WaitingForPlayer: enter / on_idle_enter();
+  WaitingForPlayer: exit / on_idle_exit();
+  WaitingForPlayer: do / scan_for_player();
+  
+  WaitingForPlayer --> CombatStances : PLAYER_DETECTED
+}
+
+' ==========================================================================
+' COMBAT STANCES - Three combat stances
+' ==========================================================================
+state CombatStances {
+  note right of CombatStances
+    Combat Stances
+    Boss switches based on tactics
+  end note
+  
+  [*] --> Defensive
+  
+  Defensive: enter / on_enter_defensive();
+  Defensive: exit / on_exit_defensive();
+  Defensive: do / maintain_defensive_form();
+  
+  Aggressive: enter / on_enter_aggressive();
+  Aggressive: exit / on_exit_aggressive();
+  Aggressive: do / maintain_aggressive_form();
+  
+  Balanced: enter / on_enter_balanced();
+  Balanced: exit / on_exit_balanced();
+  Balanced: do / maintain_balanced_form();
+  
+  ' Transitions for stance switching
+  Defensive --> Aggressive : TACTICAL_UPDATE 
+  Defensive --> Balanced : TACTICAL_UPDATE [else]
+  Aggressive --> Defensive : TACTICAL_UPDATE 
+  Aggressive --> Balanced : TACTICAL_UPDATE [else]
+  Balanced --> Defensive : TACTICAL_UPDATE [taking_too_much_damage]
+  Balanced --> Aggressive : TACTICAL_UPDATE [can_overwhelm]
+}
+
+' ==========================================================================
+' APPROACH - Moving toward player
+' ==========================================================================
+state Approach {
+  [*] --> Moving
+  
+  Moving: enter / on_approach_start();
+  Moving: exit / on_approach_end();
+  Moving: do / move_toward_player();
+  
+  Moving --> Engage : ARRIVED [distance < 5]
+  
+  ' Self-transition while approaching
+  Moving --> Moving : POSITION_UPDATE [distance >= 5]
+}
+
+' ==========================================================================
+' ENGAGE - Evaluating player threat
+' ==========================================================================
+state Engage {
+  [*] --> Evaluating
+  
+  Evaluating: enter / on_engage_enter();
+  Evaluating: do / evaluate_player_threat();
+  
+  ' Self-transition with guard
+  Evaluating --> Evaluating : THREAT_ASSESS [threat_level]
+  
+  Evaluating --> AttackPatterns : [ready_to_attack]
+  Evaluating --> Approach : [player_retreated]
+  Evaluating --> CombatStances : EVALUATION_COMPLETE
+}
+
+' ==========================================================================
+' ATTACK PATTERNS - 3-Level deep hierarchy
+' ==========================================================================
+state AttackPatterns {
+  note right of AttackPatterns
+    3-Level Deep Hierarchy:
+    1. AttackPatterns
+    2. Melee | Ranged | Special
+    3. Specific attacks
+  end note
+  
+  [*] --> MeleeAttacks
+  
+  ' --------------------------------------------------------------------------
+  ' MELEE ATTACKS - Level 2
+  ' --------------------------------------------------------------------------
+  state MeleeAttacks {
+    [*] --> BasicSwing
+    
+    BasicSwing: enter / on_melee_basic_start();
+    BasicSwing: exit / on_melee_basic_end();
+    
+    BasicSwing --> HeavyStrike : COMBO_INPUT
+    BasicSwing --> MeleeAttacks : ATTACK_COMPLETE
+    
+    HeavyStrike: enter / on_heavy_strike_start();
+    HeavyStrike: exit / on_heavy_strike_end();
+    
+    HeavyStrike --> MeleeAttacks : HEAVY_RELEASE
+  }
+  
+  ' --------------------------------------------------------------------------
+  ' RANGED ATTACKS - Level 2
+  ' --------------------------------------------------------------------------
+  state RangedAttacks {
+    [*] --> ProjectileBasic
+    
+    ProjectileBasic: enter / on_ranged_basic_start();
+    ProjectileBasic: exit / on_ranged_basic_end();
+    ProjectileBasic: do / aim_at_player();
+    
+    ProjectileBasic --> SpreadShot : CHARGE_COMPLETE
+    ProjectileBasic --> RangedAttacks : PROJECTILE_FIRED
+    
+    SpreadShot: enter / on_spread_shot();
+    SpreadShot: exit / on_spread_shot_end();
+    SpreadShot --> RangedAttacks : SHOT_COMPLETE
+  }
+  
+  ' --------------------------------------------------------------------------
+  ' SPECIAL ATTACKS - Level 2
+  ' --------------------------------------------------------------------------
+  state SpecialAttacks {
+    [*] --> FireBreath
+    
+    FireBreath: enter / on_fire_breath_start();
+    FireBreath: exit / on_fire_breath_end();
+    FireBreath: do / channel_fire();
+    
+    FireBreath --> SpecialAttacks : FIRE_COMPLETE
+    FireBreath --> IceBlast : ELEMENT_SHIFT
+    
+    IceBlast: enter / on_ice_blast_start();
+    IceBlast: exit / on_ice_blast_end();
+    IceBlast: do / channel_ice();
+    
+    IceBlast --> SpecialAttacks : ICE_COMPLETE
+    IceBlast --> LightningStorm : ELEMENT_SHIFT
+    
+    LightningStorm: enter / on_lightning_storm_start();
+    LightningStorm: exit / on_lightning_storm_end();
+    LightningStorm: do / track_lightning();
+    
+    LightningStorm --> SpecialAttacks : STORM_COMPLETE
+  }
+  
+  ' --------------------------------------------------------------------------
+  ' Attack type selection with guards
+  ' --------------------------------------------------------------------------
+  MeleeAttacks --> RangedAttacks : SELECT_ATTACK [distance >= 5]
+  MeleeAttacks --> SpecialAttacks : SELECT_ATTACK [hp < 3000 && ap > 40]
+  RangedAttacks --> MeleeAttacks : SELECT_ATTACK [distance < 5]
+  RangedAttacks --> SpecialAttacks : SELECT_ATTACK [hp < 3000 && ap > 40]
+  SpecialAttacks --> MeleeAttacks : SELECT_ATTACK [distance < 5 && ap < 20]
+  SpecialAttacks --> RangedAttacks : SELECT_ATTACK [distance >= 5]
+}
+
+' ==========================================================================
+' STATUS EFFECTS - Debuffs
+' ==========================================================================
+state StatusEffects {
+  note right of StatusEffects
+    Status Effect System
+    Each effect has enter/exit/do behaviors
+  end note
+  
+  [*] --> NoEffect
+  
+  NoEffect: enter / on_no_effect_enter();
+  NoEffect: do / check_for_effects();
+  
+  Poisoned: enter / on_poison_start();
+  Poisoned: exit / on_poison_end();
+  Poisoned: do / poison_tick();
+  Poisoned --> NoEffect : POISON_CURED
+  
+  Burning: enter / on_burn_start();
+  Burning: exit / on_burn_end();
+  Burning: do / burn_tick();
+  Burning --> NoEffect : BURN_EXTINGUISHED
+  
+  Frozen: enter / on_freeze_start();
+  Frozen: exit / on_freeze_end();
+  Frozen: do / frozen_check();
+  Frozen --> NoEffect : FREEZE_MELT [freeze_duration == 0]
+  
+  Stunned: enter / on_stun_start();
+  Stunned: exit / on_stun_end();
+  Stunned: do / stun_recovery();
+  Stunned --> NoEffect : STUN_RECOVER
+  Stunned --> NoEffect : EXIT_STUN
+  
+  ' Apply status effects
+  NoEffect --> Poisoned : APPLY_STATUS [can_poison]
+  NoEffect --> Burning : APPLY_STATUS [can_burn]
+  NoEffect --> Frozen : APPLY_STATUS [can_freeze]
+  NoEffect --> Stunned : APPLY_STATUS [can_stun]
+}
+
+' ==========================================================================
+' WEAKENED - Below threshold HP
+' ==========================================================================
+state Weakened {
+  [*] --> Enraged
+  
+  Enraged: enter / on_weakened_enter();
+  Enraged: exit / on_weakened_exit();
+  Enraged: do / weakened_behavior();
+  
+  Enraged --> RageMode : ENRAGE_TRIGGER [hp < enrage_threshold]
+  
+  ' Self-transition for rage buildup
+  Enraged --> Enraged : RAGE_BUILD [rage_meter < 100]
+  
+  RageMode: enter / on_rage_mode_start();
+  RageMode: exit / on_rage_mode_end();
+  RageMode: do / rage_attack_pattern();
+  
+  RageMode --> Enraged : RAGE_COOLDOWN
+}
+
+' ==========================================================================
+' DEFEATED - Boss dies
+' ==========================================================================
+state Defeated {
+  [*] --> DeathAnimation
+  
+  DeathAnimation: enter / on_death_animation();
+  DeathAnimation: exit / on_death_animation_end();
+  DeathAnimation: do / death_animation_tick();
+  
+  DeathAnimation --> DeadIdle : ANIMATION_COMPLETE
+  
+  DeadIdle: enter / on_dead_idle();
+  DeadIdle: do / wait_for_respawn();
+  
+  DeadIdle --> Respawning : RESPAWN_EVT
+  
+  Respawning: enter / on_respawn_start();
+  Respawning: exit / on_respawn_end();
+  Respawning: do / respawn_progress();
+  
+  Respawning --> Idle : RESPAWN_COMPLETE [hp == 10000]
+}
+
+' ==========================================================================
+' GLOBAL TRANSITIONS - Apply to multiple states
+' ==========================================================================
+
+' To defeated
+Idle --> Defeated : BOSS_DEFEATED [hp <= 0]
+Approach --> Defeated : BOSS_DEFEATED [hp <= 0]
+Engage --> Defeated : BOSS_DEFEATED [hp <= 0]
+AttackPatterns --> Defeated : BOSS_DEFEATED [hp <= 0]
+Weakened --> Defeated : BOSS_DEFEATED [hp <= 0]
+
+' To stunned (interrupt)
+Idle --> StatusEffects : STUN_EVT
+Approach --> StatusEffects : STUN_EVT
+Engage --> StatusEffects : STUN_EVT
+AttackPatterns --> StatusEffects : STUN_EVT
+Weakened --> StatusEffects : STUN_EVT
+
+' To weakened
+Approach --> Weakened : DAMAGED [hp < 3000]
+Engage --> Weakened : DAMAGED [hp < 3000]
+AttackPatterns --> Weakened : DAMAGED [hp < 3000]
+
+' Combat flow
+Idle --> Approach : COMBAT_START
+Approach --> Engage : ARRIVED
+Engage --> AttackPatterns : INITIATE_ATTACK
+
+' Return to stance
+AttackPatterns --> CombatStances : ATTACK_COMPLETE
+Weakened --> CombatStances : RECOVERED
+StatusEffects --> CombatStances : EXIT_STUN
+
+' Phase transitions
+CombatStances --> Approach : ENGAGE_PLAYER
+Engage --> CombatStances : EVALUATION_COMPLETE
+
+/'! $CONFIG : toml
+[SmRunnerSettings]
+transpilerId = "CSharp"
+outputCodeGenTimestamp = true
+
+[RenderConfig]
+DefaultFuncExpTemplate = "_api.{AutoNameCopy()}"
+TriggerMap = "COMBAT_EVT => COMBAT_START, COMBAT_END"
+
+[RenderConfig.CSharp]
+Usings = "using System;"
+ClassCode = """
+    private readonly IBossApi _api;
+    public UltimateBossBattle(IBossApi api) { _api = api; }
+    
+    // Stats - implement in IBossApi
+    public int BossHP => _api.BossHP;
+    public int PlayerHP => _api.PlayerHP;
+    public int ActionPoints => _api.ActionPoints;
+    public float DistanceToPlayer => _api.DistanceToPlayer;
+    public int EnrageThreshold => _api.EnrageThreshold;
+    public int RageMeter => _api.RageMeter;
+    public int FreezeDuration => _api.FreezeDuration;
+    public int ThreatLevel => _api.ThreatLevel;
+    public int StatusType => _api.StatusType;
+    public int TacticalValue => _api.TacticalValue;
+    
+    // Guard helpers
+    public bool tactical_value => TacticalValue > 50;
+    public bool player_low_health => PlayerHP < 30;
+    public bool player_hp => PlayerHP >= 0;
+    public int ap => ActionPoints;
+    public int hp => BossHP;
+    public int enrage_threshold => EnrageThreshold;
+    public int rage_meter => RageMeter;
+    public int freeze_duration => FreezeDuration;
+    public float distance => DistanceToPlayer;
+    public bool threat_level => ThreatLevel > 0;
+    public bool ready_to_attack => ActionPoints > 10;
+    public bool player_retreated => DistanceToPlayer > 20;
+    public bool taking_too_much_damage => ThreatLevel > 80;
+    public bool can_overwhelm => ActionPoints > 70 && ThreatLevel < 30;
+    public bool can_poison => StatusType == 1;
+    public bool can_burn => StatusType == 2;
+    public bool can_freeze => StatusType == 3;
+    public bool can_stun => StatusType == 4;
+"""
+'/
+@enduml
